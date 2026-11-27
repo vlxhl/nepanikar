@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 /* VOICE klidná, nehodnotící; neziskovka pro psychické zdraví, žádný kýč
-   IDEA „tvůj rytmus“ – vlna, která dýchá; aplikace hlídá jen odchylku od tvé vlastní vlny
-   PICTURE vlna osobního rytmu s pásmem „tvůj běžný rozsah“; vlevo telefon, vpravo panel pro obhajobu
+   IDEA „osobní základ“ (pojem z Miro) – vlna; aplikace hlídá jen odchylku od tvého vlastního normálu
+   PICTURE graf odchylky od osobního základu s pásmem „tvůj běžný rozsah“; vlevo telefon, vpravo panel pro obhajobu
    COLOUR hluboká soumračná indigová plocha, bílý telefon, šeříková podpora, meruňkový akcent pro to podstatné
    TYPE Atkinson Hyperlegible (písmo navržené pro čitelnost – argument pro WCAG)
    LAYOUT desktop: telefon + panel vedle sebe; mobil: aplikace přes celou šířku, panel pod ní */
@@ -223,9 +223,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
    ===================================================================== */
 const METRICS = {
   hr:    { name: 'Klidový tep',        base: 62,   sd: 2.5,  bad: +1 }, // vyšší = odchylka
-  hrv:   { name: 'Variabilita tepu',   base: 48,   sd: 5,    bad: -1 }, // nižší = odchylka
+  hrv:   { name: 'Variabilita tepu (HRV)', base: 48, sd: 5,  bad: -1 }, // nižší = odchylka
   sleep: { name: 'Spánek',             base: 7.3,  sd: 0.45, bad: -1 }, // kratší = odchylka
-  act:   { name: 'Aktivita (kroky)',   base: 7800, sd: 1800, bad: 0 }   // jen kontext (sport)
+  act:   { name: 'Aktivita',           base: 7800, sd: 1800, bad: -1 }  // výrazný pokles = odchylka; výrazný nárůst = vysvětlení (sport)
 };
 function rng(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 function gauss(r) { const v = Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 * Math.PI * r()); return Math.max(-1.2, Math.min(1.2, v)); }
@@ -281,7 +281,7 @@ function threshold() {
 }
 function evaluate(sc) {
   const days = genDays(sc), b = baseline(days), recent = days.slice(21);
-  const core = ['hr', 'hrv', 'sleep'].filter(k => state.consent[k]);
+  const core = ['hr', 'hrv', 'sleep', 'act'].filter(k => state.consent[k]);
   const T = threshold(), steps = [];
   const out = (alert, summary) => ({ alert, summary, steps, sc, deviating });
   let deviating = [];
@@ -322,7 +322,7 @@ function evaluate(sc) {
    není to diagnóza, jen možná změna k ověření; tykání, klidný tón)
    ===================================================================== */
 const MODES = {
-  bezny:    { label: 'Běžný',          text: 'Vyhodnocuji tvůj rytmus běžně.' },
+  bezny:    { label: 'Běžný',          text: 'Vyhodnocuji změny oproti tvému základu běžně.' },
   zatez:    { label: 'Zvýšená zátěž',  text: 'Počítám s náročným obdobím. Ozvu se jen u výraznější změny.' },
   dovolena: { label: 'Dovolená',       text: 'Jiný spánek a pohyb jsou teď normální. Ozvu se jen výjimečně.' },
   nemoc:    { label: 'Nemoc',          text: 'Vyšší tep a horší spánek teď čekám. Upozornění pozastavuji.' }
@@ -330,7 +330,8 @@ const MODES = {
 const EXPLAIN = {
   hr: 'klidový tep trochu nad tvým běžným rozsahem',
   hrv: 'pomalejší zotavení mezi dny',
-  sleep: 'kratší spánek než obvykle'
+  sleep: 'kratší spánek než obvykle',
+  act: 'méně pohybu než obvykle'
 };
 const joinCz = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' a ' + a[a.length - 1] : a.join('');
 const FEEL = [
@@ -363,19 +364,19 @@ const screens = {
   intro: () => `
     <div class="hero">${wave}</div>
     <h1 tabindex="-1">Všimne si dřív, než to přeroste</h1>
-    <p class="lead">Nepanikař sleduje tvůj vlastní rytmus z hodinek a citlivě se ozve, když se dlouhodobě mění.</p>
+    <p class="lead">Pomůže ti všimnout si změn v každodenním fungování dřív, než se začnou výrazně projevovat. Nenutí tě nic řešit.</p>
     <div class="card"><strong>Bez účtu, bez jména, bez e-mailu.</strong><br>Jsi anonymní, protože data neopouští tvoje zařízení.</div>
     <h2>Co budu používat</h2>
     <p class="muted">Kterokoli kategorii můžeš vypnout. Nic z toho není diagnóza.</p>
     ${['hr', 'hrv', 'sleep', 'act'].map(k => `<div class="row"><span>${METRICS[k].name}<small>${
-      { hr: 'jak rychle ti tluče srdce v klidu', hrv: 'jak se tělo zotavuje', sleep: 'jak dlouho a klidně spíš', act: 'abych poznal(a), že jde třeba o sport' }[k]}</small></span>${sw(state.consent[k], 'consent', k, METRICS[k].name)}</div>`).join('')}
+      { hr: 'dlouhodobější změny v těle', hrv: 'jak se tělo zotavuje a regeneruje', sleep: 'délka, pravidelnost a kvalita', act: 'výrazný pokles nebo nárůst pohybu' }[k]}</small></span>${sw(state.consent[k], 'consent', k, METRICS[k].name)}</div>`).join('')}
     <div class="stack"><button class="btn" data-act="go" data-to="baseline">Souhlasím a pokračuju</button></div>`,
 
   // KROK 2 – osobní základ
   baseline: () => `
     <span class="tag">Krok 2 ze 3 nastavení</span>
-    <h1 tabindex="-1">Nejdřív se naučím tvůj běžný rytmus</h1>
-    <p class="lead">Asi 3 týdny jen tiše sbírám data. V té době tě nebudu upozorňovat.</p>
+    <h1 tabindex="-1">Nejdřív poznám, co je pro tebe běžné</h1>
+    <p class="lead">Asi 3 týdny jen tiše sbírám data a skládám tvůj osobní základ. V té době tě nebudu upozorňovat.</p>
     <div class="card">Srovnávám tě jen s tebou samým(ou), nikdy s ostatními lidmi. Každý má jiný normál.</div>
     <div class="fig" id="learnFig"></div>
     <p class="muted">Ukázka: ${state.learned ? 'základ je naučený (21 dní).' : 'zatím 0 z 21 dní.'}</p>
@@ -387,10 +388,13 @@ const screens = {
   home: () => {
     const e = state.lastEval;
     return `
-    <h1 tabindex="-1">Tvůj rytmus</h1>
-    <p class="lead">${state.current === 'klid' ? 'Posledních 14 dní jsi ve svém běžném rozsahu.' : e && e.alert ? 'Poslední dny se tvůj rytmus trochu mění.' : 'Drobné výkyvy, nic, co by stálo za upozornění.'}</p>
+    <h1 tabindex="-1">Tvůj osobní základ</h1>
+    <p class="lead">${state.current === 'klid' ? 'Posledních 14 dní se držíš svého běžného stavu.' : e && e.alert ? 'Poslední dny se několik věcí liší od tvého základu.' : 'Drobné výkyvy, nic, co by stálo za upozornění.'}</p>
+    <h2>Co sleduju</h2>
+    <div>${status()}</div>
+    <h2 style="margin-top:18px">Jak moc se dny liší od tvého základu</h2>
     <div class="fig" id="rhythm" role="img" aria-label="Graf posledních 14 dní. Pásmo ukazuje tvůj běžný rozsah."></div>
-    <p class="muted">Pásmo = tvůj běžný rozsah. Meruňkové body = dny mimo něj.</p>
+    <p class="muted">Zvýrazněné dny se od tvého základu liší víc než obvykle.</p>
     ${state.ignored >= 3 ? `<div class="card warm"><strong>Upozornění teď asi nesedí.</strong><p>To je v pořádku. Posílám je méně často. Chceš je upravit nebo vypnout?</p><button class="btn ghost" data-act="go" data-to="settings">Upravit upozornění</button></div>` : ''}
     <h2>Můj režim</h2>
     <div class="pills" role="radiogroup" aria-label="Můj režim">${Object.entries(MODES).map(([k, m]) => `<button class="pill" role="radio" aria-checked="${state.mode === k}" data-act="mode" data-key="${k}">${m.label}</button>`).join('')}</div>
@@ -415,7 +419,7 @@ const screens = {
     <h1 tabindex="-1">Malé zastavení pro tebe</h1>
     <p class="lead">Všiml(a) jsem si několika změn ve tvém běžném rytmu. Možná je dobrý čas zjistit, jak se cítíš.</p>
     <details class="card"><summary><strong>Proč to vidím?</strong></summary>
-      <p style="margin-top:10px">Posledních několik dní vidím ${joinCz(dev.map(k => EXPLAIN[k])) || 'změnu tvého rytmu'}.</p>
+      <p style="margin-top:10px">Posledních několik dní vidím ${joinCz(dev.map(k => EXPLAIN[k])) || 'změnu oproti tvému základu'}.</p>
       <p>Srovnávám jen s tvým vlastním normálem. Není to diagnóza a můžu se mýlit, třeba když jsi nemocný(á) nebo cestuješ.</p></details>
     <div class="stack">
       <button class="btn" data-act="go" data-to="reflect">Zjistit, jak se mám</button>
@@ -546,7 +550,21 @@ function render() {
   if (!wiping) save();
 }
 
-/* Graf rytmu: denní „vzdálenost od tvého normálu“ (průměr z-skóre)
+/* Slovní stav každé sledované kategorie za poslední 4 dny.
+   Žádná čísla ani procenta – jen „jako obvykle“ / „jinak než obvykle“. */
+function status() {
+  const days = genDays(state.current), b = baseline(days), recent = days.slice(21), T = threshold();
+  return ['sleep', 'hr', 'hrv', 'act'].map(k => {
+    let t;
+    if (!state.consent[k]) t = 'vypnuto';
+    else if (recent.filter(Boolean).length < 3) t = 'málo dat';
+    else if (k === 'act' && recent.filter(d => d && (d.act - b.act.m) / b.act.sd > T).length >= 2) t = 'víc pohybu než obvykle';
+    else t = recent.filter(d => d && z(d, k, b) > T).length >= 2 ? 'jinak než obvykle' : 'jako obvykle';
+    return `<div class="row"><span>${METRICS[k].name}</span><strong style="color:${t === 'jinak než obvykle' ? 'var(--brand)' : 'var(--soft)'};font-weight:${t === 'jinak než obvykle' ? 700 : 400};text-align:right">${t}</strong></div>`;
+  }).join('');
+}
+
+/* Graf: denní „vzdálenost od tvého základu“ (průměr z-skóre)
    v pásmu běžného rozsahu. Žádná čísla ani procenta – jen tvar. */
 function drawCharts() {
   const host = $('rhythm') || $('learnFig');
@@ -554,7 +572,7 @@ function drawCharts() {
   const draw = () => {
     const W = host.clientWidth, H = host.clientHeight, learning = host.id === 'learnFig';
     const days = genDays(learning ? 'klid' : state.current), b = baseline(days);
-    const core = ['hr', 'hrv', 'sleep'].filter(k => state.consent[k]);
+    const core = ['hr', 'hrv', 'sleep', 'act'].filter(k => state.consent[k]);
     const vis = days.slice(learning ? 0 : 11);
     const T = threshold();
     const val = d => d ? core.reduce((a, k) => a + z(d, k, b), 0) / Math.max(1, core.length) : null;
@@ -682,7 +700,7 @@ const ACT = {
     };
     tick();
   },
-  fb: d => { state.log.push({ den: state.simDay, fb: d.key }); state.fbNo = false; finish('Díky. Pomůže mi to lépe poznat tvůj rytmus.'); },
+  fb: d => { state.log.push({ den: state.simDay, fb: d.key }); state.fbNo = false; finish('Díky. Pomůže mi to lépe poznat, co je pro tebe běžné.'); },
   fbNo: () => { state.fbNo = true; render(); },
   reason: d => {
     // Falešný poplach slouží k úpravě citlivosti, ne jako důkaz

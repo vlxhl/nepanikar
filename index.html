@@ -232,10 +232,11 @@ function gauss(r) { const v = Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 
 
 // Scénáře pro demo: co se stane v posledních 4 dnech
 const SCENARIOS = {
-  malo:      { label: 'Hodinky skoro nenošené', hint: 'Chybí data → aplikace mlčí.' },
-  noc:       { label: 'Jedna špatná noc',       hint: 'Jednorázová změna → aplikace mlčí.' },
-  sport:     { label: 'Víc sportu než obvykle', hint: 'Změnu vysvětlí aktivita → aplikace mlčí.' },
-  zkouskove: { label: 'Několik dní pod tlakem', hint: 'Opakovaná změna → jemné upozornění.' }
+  // hint = co má scénář ukázat (jen pro obhajobu, v aplikaci se nezobrazuje)
+  malo:      { label: 'Hodinky v šuplíku', hint: 'Chybí data → aplikace mlčí.' },
+  noc:       { label: 'Špatná noc',        hint: 'Jednorázová změna → aplikace mlčí.' },
+  sport:     { label: 'Sportovní týden',   hint: 'Změnu vysvětlí aktivita → aplikace mlčí.' },
+  zkouskove: { label: 'Týden pod tlakem',  hint: 'Opakovaná změna → jemné upozornění.' }
 };
 function genDays(sc) {
   const r = rng(11), days = [];
@@ -322,10 +323,10 @@ function evaluate(sc) {
    není to diagnóza, jen možná změna k ověření; tykání, klidný tón)
    ===================================================================== */
 const MODES = {
-  bezny:    { label: 'Běžný',          text: 'Vyhodnocuji změny oproti tvému základu běžně.' },
-  zatez:    { label: 'Zvýšená zátěž',  text: 'Počítám s náročným obdobím. Ozvu se jen u výraznější změny.' },
-  dovolena: { label: 'Dovolená',       text: 'Jiný spánek a pohyb jsou teď normální. Ozvu se jen výjimečně.' },
-  nemoc:    { label: 'Nemoc',          text: 'Vyšší tep a horší spánek teď čekám. Upozornění pozastavuji.' }
+  bezny:    { label: 'Běžný',          text: 'Běžné vyhodnocení.' },
+  zatez:    { label: 'Zvýšená zátěž',  text: 'Ozvu se jen u výraznější změny.' },
+  dovolena: { label: 'Dovolená',       text: 'Ozvu se jen výjimečně.' },
+  nemoc:    { label: 'Nemoc',          text: 'Upozornění pozastavena.' }
 };
 const EXPLAIN = {
   hr: 'klidový tep trochu nad tvým běžným rozsahem',
@@ -363,21 +364,17 @@ const screens = {
   // KROK 1 – úvod a souhlas
   intro: () => `
     <div class="hero">${wave}</div>
-    <h1 tabindex="-1">Všimne si dřív, než to přeroste</h1>
-    <p class="lead">Pomůže ti všimnout si změn v každodenním fungování dřív, než se začnou výrazně projevovat. Nenutí tě nic řešit.</p>
-    <div class="card"><strong>Bez účtu, bez jména, bez e-mailu.</strong><br>Jsi anonymní, protože data neopouští tvoje zařízení.</div>
-    <h2>Co budu používat</h2>
-    <p class="muted">Kterokoli kategorii můžeš vypnout. Nic z toho není diagnóza.</p>
-    ${['hr', 'hrv', 'sleep', 'act'].map(k => `<div class="row"><span>${METRICS[k].name}<small>${
-      { hr: 'dlouhodobější změny v těle', hrv: 'jak se tělo zotavuje a regeneruje', sleep: 'délka, pravidelnost a kvalita', act: 'výrazný pokles nebo nárůst pohybu' }[k]}</small></span>${sw(state.consent[k], 'consent', k, METRICS[k].name)}</div>`).join('')}
+    <span class="tag">Anonymně</span>
+    <h1 tabindex="-1">Zpomal, než musíš zastavit</h1>
+    <h2 style="margin-top:18px">Co budu používat</h2>
+    <p class="muted">Cokoli můžeš vypnout.</p>
+    ${['hr', 'hrv', 'sleep', 'act'].map(k => `<div class="row"><span>${METRICS[k].name}</span>${sw(state.consent[k], 'consent', k, METRICS[k].name)}</div>`).join('')}
     <div class="stack"><button class="btn" data-act="go" data-to="baseline">Souhlasím a pokračuju</button></div>`,
 
   // KROK 2 – osobní základ
   baseline: () => `
-    <span class="tag">Krok 2 ze 3 nastavení</span>
     <h1 tabindex="-1">Nejdřív poznám, co je pro tebe běžné</h1>
-    <p class="lead">Asi 3 týdny jen tiše sbírám data a skládám tvůj osobní základ. V té době tě nebudu upozorňovat.</p>
-    <div class="card">Srovnávám tě jen s tebou samým(ou), nikdy s ostatními lidmi. Každý má jiný normál.</div>
+    <p class="lead">Asi 3 týdny se učím tvůj normál. Srovnávám tě jen s tebou, ne s ostatními.</p>
     <div class="fig" id="learnFig"></div>
     <p class="muted">Ukázka: ${state.learned ? 'základ je naučený (21 dní).' : 'zatím 0 z 21 dní.'}</p>
     <div class="stack">
@@ -390,24 +387,22 @@ const screens = {
     return `
     <h1 tabindex="-1">Tvůj osobní základ</h1>
     <p class="lead">${state.current === 'klid' ? 'Posledních 14 dní se držíš svého běžného stavu.' : e && e.alert ? 'Poslední dny se několik věcí liší od tvého základu.' : 'Drobné výkyvy, nic, co by stálo za upozornění.'}</p>
-    <h2>Co sleduju</h2>
     <div>${status()}</div>
-    <h2 style="margin-top:18px">Jak moc se dny liší od tvého základu</h2>
+    <h2 style="margin-top:18px">Posledních 14 dní</h2>
     <div class="fig" id="rhythm" role="img" aria-label="Graf posledních 14 dní. Pásmo ukazuje tvůj běžný rozsah."></div>
-    <p class="muted">Zvýrazněné dny se od tvého základu liší víc než obvykle.</p>
-    ${state.ignored >= 3 ? `<div class="card warm"><strong>Upozornění teď asi nesedí.</strong><p>To je v pořádku. Posílám je méně často. Chceš je upravit nebo vypnout?</p><button class="btn ghost" data-act="go" data-to="settings">Upravit upozornění</button></div>` : ''}
+    ${state.ignored >= 3 ? `<div class="card warm"><strong>Upozornění teď asi nesedí.</strong><p>Budu je posílat méně často.</p><button class="btn ghost" data-act="go" data-to="settings">Upravit upozornění</button></div>` : ''}
     <h2>Můj režim</h2>
     <div class="pills" role="radiogroup" aria-label="Můj režim">${Object.entries(MODES).map(([k, m]) => `<button class="pill" role="radio" aria-checked="${state.mode === k}" data-act="mode" data-key="${k}">${m.label}</button>`).join('')}</div>
     <p class="muted" style="margin-top:10px">${MODES[state.mode].text}</p>
     <div class="card demo" id="demo">
       <span class="tag">Vyzkoušej si</span>
-      <h3>Data z hodinek jsou tu simulovaná. Co se stalo v posledních dnech?</h3>
-      <div role="radiogroup" aria-label="Demo scénář" class="stack" style="margin-top:8px">${Object.entries(SCENARIOS).map(([k, s]) => `<button class="opt" role="radio" aria-checked="${state.scenario === k}" data-act="scen" data-key="${k}"><span class="dot"></span><span>${s.label}<br><small class="muted">${s.hint}</small></span></button>`).join('')}</div>
+      <h3>Co se stalo poslední dny?</h3>
+      <div role="radiogroup" aria-label="Demo scénář" class="stack" style="margin-top:8px">${Object.entries(SCENARIOS).map(([k, s]) => `<button class="opt" role="radio" aria-checked="${state.scenario === k}" data-act="scen" data-key="${k}"><span class="dot"></span><span>${s.label}</span></button>`).join('')}</div>
       <div class="stack">
         <button class="btn" data-act="simulate">Nasimulovat změnu</button>
         <button class="btn ghost" data-act="ignore">Nasimulovat 3 ignorovaná upozornění</button>
       </div>
-      ${e && !e.alert && e.sc === state.current ? `<p class="card" role="status"><strong>Upozornění nepřišlo.</strong> ${esc(e.summary)} Uživatel nic nevidí.</p>` : ''}
+      ${e && !e.alert && e.sc === state.current ? `<p class="card" role="status"><strong>Upozornění nepřišlo.</strong> ${esc(e.summary)}</p>` : ''}
     </div>`;
   },
 
@@ -417,10 +412,10 @@ const screens = {
     return `
     <span class="tag">Upozornění</span>
     <h1 tabindex="-1">Malé zastavení pro tebe</h1>
-    <p class="lead">Všiml(a) jsem si několika změn ve tvém běžném rytmu. Možná je dobrý čas zjistit, jak se cítíš.</p>
+    <p class="lead">Tvůj rytmus se poslední dny mění. Jak se máš?</p>
     <details class="card"><summary><strong>Proč to vidím?</strong></summary>
       <p style="margin-top:10px">Posledních několik dní vidím ${joinCz(dev.map(k => EXPLAIN[k])) || 'změnu oproti tvému základu'}.</p>
-      <p>Srovnávám jen s tvým vlastním normálem. Není to diagnóza a můžu se mýlit, třeba když jsi nemocný(á) nebo cestuješ.</p></details>
+      <p>Není to diagnóza, můžu se mýlit.</p></details>
     <div class="stack">
       <button class="btn" data-act="go" data-to="reflect">Zjistit, jak se mám</button>
       <button class="btn ghost" data-act="snooze">Teď ne, připomeň později</button>
@@ -431,7 +426,7 @@ const screens = {
   // KROK 6 – dobrovolná sebereflexe
   reflect: () => `
     <h1 tabindex="-1">Jak ses poslední dobou cítil(a)?</h1>
-    <p class="muted">Odpověď není povinná. Zůstane jen v tvém telefonu.</p>
+    <p class="muted">Odpověď není povinná.</p>
     <div class="stack" role="radiogroup" aria-label="Jak ses cítil(a)">${FEEL.map(f => `<button class="opt" role="radio" aria-checked="${state.answer === f.id}" data-act="feel" data-key="${f.id}"><span class="dot"></span>${f.t}</button>`).join('')}</div>
     <div class="stack">
       <button class="btn" data-act="go" data-to="action" ${state.answer ? '' : 'disabled aria-disabled="true" style="opacity:.45"'}>Pokračovat</button>
@@ -443,13 +438,11 @@ const screens = {
     const g = (FEEL.find(f => f.id === state.answer) || {}).g;
     if (g === 'ok') return `
       <h1 tabindex="-1">To rád(a) slyším</h1>
-      <p class="lead">Díky, že ses na chvíli zastavil(a). Teď není potřeba nic dalšího.</p>
-      <div class="card">Pokud změna souvisí třeba s nemocí nebo cestou, můžeš přepnout Můj režim, ať tě zbytečně neruším.</div>
+      <p class="lead">Teď není potřeba nic dalšího.</p>
       <div class="stack"><button class="btn" data-act="go" data-to="feedback">Hotovo</button></div>`;
     if (g === 'zle') return `
       <h1 tabindex="-1">Nemusíš na to být sám (sama)</h1>
-      <p class="lead">Je v pořádku necítit se dobře. Pomoct může promluvit si s někým, komu věříš, nebo s odborníkem.</p>
-      <div class="card">Kontakt otevíráš ty. Aplikace nikomu nic nepředává.</div>
+      <p class="lead">Pomoct může promluvit si s někým blízkým nebo s odborníkem.</p>
       <div class="stack">
         <button class="btn" data-act="go" data-to="help">Ukázat, kde najít pomoc</button>
         <button class="btn ghost" data-act="go" data-to="breathe">Zkusit minutu dýchání</button>
@@ -457,9 +450,8 @@ const screens = {
       </div>`;
     return `
       <h1 tabindex="-1">Vyber si jednu malou věc</h1>
-      <p class="muted">Stačí jedna, na chvilku. Nic z toho není povinné.</p>
       <div class="stack">
-        <button class="opt" data-act="go" data-to="breathe"><span class="dot"></span><span><strong>Minuta klidného dýchání</strong><br><small class="muted">Doporučuju jako první</small></span></button>
+        <button class="opt" data-act="go" data-to="breathe"><span class="dot"></span><strong>Minuta klidného dýchání</strong></button>
         <button class="opt" data-act="done" data-key="walk"><span class="dot"></span>Pět minut chůze venku</button>
         <button class="opt" data-act="done" data-key="note"><span class="dot"></span>Zapsat si jednu věc, co tě tíží</button>
       </div>
@@ -469,7 +461,6 @@ const screens = {
   // Dechové cvičení (nádech 4 s, výdech 6 s, 6 opakování ≈ 1 minuta)
   breathe: () => `
     <h1 tabindex="-1">Minuta klidného dýchání</h1>
-    <p class="muted">Nádech nosem na 4 doby, pomalý výdech ústy na 6 dob. Hodinky můžou dávat jemný rytmus vibrací (v MVP jen naznačeno).</p>
     <div class="breath"><div class="orb" id="orb" aria-hidden="true"></div></div>
     <p class="breath-label" id="blabel">Připraven(a)?</p>
     <div class="stack">
@@ -480,7 +471,7 @@ const screens = {
   // KROK 8 – zpětná vazba
   feedback: () => `
     <h1 tabindex="-1">Pomohlo ti dnešní upozornění?</h1>
-    <p class="muted">Slouží jen k tomu, abych lépe nastavil(a) citlivost. Není to hodnocení tebe.</p>
+    <p class="muted">Pomůže mi nastavit citlivost.</p>
     <div class="stack">
       <button class="opt" data-act="fb" data-key="ano"><span class="dot"></span>Ano, pomohlo</button>
       <button class="opt" data-act="fb" data-key="trochu"><span class="dot"></span>Trochu</button>
@@ -493,19 +484,19 @@ const screens = {
   // NASTAVENÍ
   settings: () => `
     <h1 tabindex="-1">Nastavení</h1>
-    <div class="row"><span>Upozornění<small>${state.notif ? 'Zapnutá' : 'Vypnutá. Tiše dál sleduju, jen se neozvu.'}</small></span>${sw(state.notif, 'toggle', 'notif', 'Upozornění')}</div>
+    <div class="row"><span>Upozornění<small>${state.notif ? 'Zapnutá' : 'Vypnutá'}</small></span>${sw(state.notif, 'toggle', 'notif', 'Upozornění')}</div>
     <h2 style="margin-top:18px">Citlivost</h2>
     <div class="pills" role="radiogroup" aria-label="Citlivost">${[['nizsi', 'Nižší'], ['stredni', 'Střední'], ['vyssi', 'Vyšší']].map(([k, l]) => `<button class="pill" role="radio" aria-checked="${state.sens === k}" data-act="set" data-field="sens" data-key="${k}">${l}</button>`).join('')}</div>
     <h2 style="margin-top:18px">Jak často nejvýš</h2>
     <div class="pills" role="radiogroup" aria-label="Frekvence">${[['casteji', '2× týdně'], ['tyden', '1× týdně'], ['malo', '1× za 2 týdny']].map(([k, l]) => `<button class="pill" role="radio" aria-checked="${state.freq === k}" data-act="set" data-field="freq" data-key="${k}">${l}</button>`).join('')}</div>
     <h2 style="margin-top:18px">Data, která používám</h2>
     ${['hr', 'hrv', 'sleep', 'act'].map(k => `<div class="row"><span>${METRICS[k].name}</span>${sw(state.consent[k], 'consent', k, METRICS[k].name)}</div>`).join('')}
-    <div class="row"><span>Přispět do anonymního souhrnu<small>Jen počty upozornění a zpětné vazby, nikdy zdravotní data. V MVP se nic neodesílá.</small></span>${sw(state.share, 'toggle', 'share', 'Přispět do anonymního souhrnu')}</div>
+    <div class="row"><span>Přispět do anonymního souhrnu<small>Jen počty, nikdy zdravotní data</small></span>${sw(state.share, 'toggle', 'share', 'Přispět do anonymního souhrnu')}</div>
     <div class="row"><span>Hlasové ovládání<small>Připravujeme</small></span></div>
-    <div class="row"><span>Panel pro prezentaci<small>Rozhodovací logika a data v zařízení</small></span>${sw(!!state.panel, 'toggle', 'panel', 'Panel pro prezentaci')}</div>
+    <div class="row"><span>Panel pro prezentaci<small>Pro obhajobu</small></span>${sw(!!state.panel, 'toggle', 'panel', 'Panel pro prezentaci')}</div>
     <div class="card warm" style="margin-top:22px">
       <h3>Smazat všechna moje data</h3>
-      <p>Smaže vše z tohoto zařízení. Nikde jinde nic uloženo není.</p>
+      <p>Nikde jinde nic uloženo není.</p>
       ${state.confirmWipe
         ? `<div class="stack"><button class="btn" data-act="wipe">Ano, smazat vše</button><button class="btn ghost" data-act="cancelWipe">Zpět</button></div>`
         : `<button class="btn ghost" data-act="askWipe">Smazat všechna moje data</button>`}
@@ -514,10 +505,9 @@ const screens = {
   // POMOC – dostupná vždy z horní lišty
   help: () => `
     <h1 tabindex="-1">Pomoc</h1>
-    <p class="lead">Tady najdeš, kam se obrátit. Kontakt otevíráš ty, aplikace nic nikomu nepředává.</p>
     <div class="card warm"><strong>Necítíš se v bezpečí nebo si můžeš ublížit?</strong><p style="margin:6px 0 0">Volej hned tísňovou linku <strong>112</strong> nebo záchrannou službu <strong>155</strong>.</p></div>
     <div class="card"><h3>Odborná pomoc</h3><p class="muted" style="margin:0">Ověřené kontakty na linky a poradny doplníme.</p></div>
-    <div class="card"><h3>Někdo blízký</h3><p style="margin:0">Napsat nebo zavolat kamarádovi či rodině je úplně v pořádku. Stačí říct: „Můžeme si chvíli promluvit?“</p></div>
+    <div class="card"><h3>Někdo blízký</h3><p style="margin:0">Stačí napsat: „Můžeme si chvíli promluvit?“</p></div>
     <div class="stack"><button class="btn ghost" data-act="back">Zpět</button></div>`
 };
 
